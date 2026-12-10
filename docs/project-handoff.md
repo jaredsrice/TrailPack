@@ -1,13 +1,14 @@
 # TrailPack project handoff
 
-Current scope checkpoint: 2026-09-12 (America/Denver). Released version: 0.8.1.
+Maintenance checkpoint: 2026-12-10 (America/Denver). Version: 0.8.2.
 Active checkout: `/Users/jaredrice/AI/projects/TrailPack/`.
 
-Project state: approved 499B work is complete. No active feature backlog, open
-pull request, or open issue remains. TrailPack is in maintenance mode and is
+Project state: approved 499B work is complete. There is no active feature backlog. TrailPack is in maintenance mode and is
 ready for an academic presentation or small demonstration. Broader public or
 commercial use requires the owner and legal-review decisions in the website and
 privacy audit. Do not resume shelved ideas automatically.
+
+The 0.8.2 maintenance changes passed a second base, deep, and development-team review. After corrections, the production build, lint, TypeScript, 904 unit and integration tests, 50 live NPS comparisons, 5,000 stress cases, and all 154 browser cases passed in both Firefox and Chromium. Playwright 1.66.0 resolved the macOS Firefox startup stall. The patched lockfile passed a clean install and npm audit reported zero vulnerabilities. See the [maintenance audit](validation/2026-12-10-maintenance-audit.md) for scope, browser fixtures and release limits.
 
 ## Recent handoff history
 

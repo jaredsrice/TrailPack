@@ -30,3 +30,8 @@ it("does not label an edited duration or entered distance as an NPS fact", () =>
   expect(water.links ?? []).not.toContainEqual({ label: "NPS duration source", url: trail.sourceUrl });
   expect(trail.distanceMiles).toBeNull();
 });
+it.each(["", "not sure"])("labels an unusable edited duration %j as missing", (expectedDuration) => {
+  const plan = generateLookupRecommendation(trail, { expectedDuration }, "user-provided");
+  expect(plan.confidenceNote).toContain("A usable time out is still missing.");
+  expect(plan.missingDetails.join(" ")).toMatch(/expected time out/i);
+});

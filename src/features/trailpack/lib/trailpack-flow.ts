@@ -37,19 +37,6 @@ export function buildParkSelectionState(
   };
 }
 
-export function buildTrailSelectionState(
-  trail: TrailProfile,
-  parkId: string | null,
-): FlowSelectionStateWithQuery {
-  return {
-    mode: "trail",
-    selectedParkId: parkId,
-    selectedTrail: trail,
-    query: trail.name,
-    userInput: {},
-  };
-}
-
 export function buildClearedSearchState(): FlowSelectionState {
   return {
     mode: "search",

@@ -156,7 +156,6 @@ export function buildAiContractInput({
       startTime: userInput.startTime,
       expectedDuration: userInput.expectedDuration,
       trailConditions: userInput.trailConditions,
-      notes: userInput.notes,
     },
     packing: {
       essential: recommendation.essential.map(toContractPackingItem),

@@ -51,6 +51,7 @@ describe("buildWeatherContextFromOpenMeteoResponse", () => {
       "2026-07-06",
     );
 
+    expect.assert(weather);
     expect(weather.label).toBe("forecast-based");
     expect(weather.source).toBe("open-meteo");
     expect(weather.retrievalStatus).toBe("live");
@@ -100,6 +101,53 @@ describe("buildWeatherContextFromOpenMeteoResponse", () => {
     ]);
   });
 
+  it("uses only the selected day's available hours when the daily summary is missing", () => {
+    const weather = buildWeatherContextFromOpenMeteoResponse({
+      hourly: {
+        time: ["2026-07-05T06:00", "2026-07-06T12:00"],
+        temperature_2m: [20, 96], precipitation_probability: [0, 90],
+        wind_speed_10m: [45, 30], weather_code: [85, 95],
+      },
+    }, "2026-07-06");
+    expect(weather).toMatchObject({
+      temperatureF: { high: 96, low: 96 }, precipitationChance: 90, windMph: 30,
+      conditions: ["heat", "rain", "wind", "sun"], retrievalStatus: "live",
+    });
+    expect(weather?.statusReason).toContain("available forecast hours");
+  });
+
+  it("uses dated hourly readings for the default one-day request without a daily record", async () => {
+    const hourly = {
+      time: ["invalid", "2026-07-06T12:00", "2026-07-07T06:00"],
+      temperature_2m: [120, 96, 20],
+      precipitation_probability: [100, 90, 10],
+      wind_speed_10m: [70, 30, 40],
+    };
+    const fetcher = vi.fn(async (input: RequestInfo | URL) =>
+      new URL(String(input)).hostname === "api.open-meteo.com"
+        ? Response.json({ hourly })
+        : new Response(null, { status: 503 }),
+    );
+    const weather = await fetchOpenMeteoWeatherContext("jenny-lake-loop", { fetcher });
+    expect(weather).toMatchObject({
+      retrievalStatus: "live", plannedDate: "2026-07-06",
+      temperatureF: { low: 96, high: 96 }, precipitationChance: 90, windMph: 30,
+      conditions: ["heat", "rain", "wind", "sun"],
+    });
+  });
+
+  it("preserves feels-like readings without inventing daily limits or packing signals", () => {
+    const weather = buildWeatherContextFromOpenMeteoResponse({
+      daily: { time: ["2026-07-06"] },
+      hourly: { time: ["2026-07-06T12:00"], apparent_temperature: [93] },
+    });
+    expect(weather).toMatchObject({
+      retrievalStatus: "live", conditions: [], forecastPeriods: [{ apparentTemperatureF: 93 }],
+      statusReason: expect.stringContaining("hourly"),
+    });
+    expect(weather?.temperatureF?.high).toBeUndefined();
+  });
+
   it("preserves current observations when no planned date is selected", () => {
     const weather = buildWeatherContextFromOpenMeteoResponse({
       timezone: "America/Denver",
@@ -118,6 +166,7 @@ describe("buildWeatherContextFromOpenMeteoResponse", () => {
       },
     });
 
+    expect.assert(weather);
     expect(weather.temperatureF).toEqual({ current: 78, high: 84, low: 42 });
     expect(weather.plannedDate).toBe("2026-07-06");
   });

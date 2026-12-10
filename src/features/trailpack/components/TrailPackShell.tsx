@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getDemoScenario } from "@/features/trailpack/data/demo-contexts";
 import { getSavedAiReviewFixture } from "@/features/trailpack/data/ai-review-fixtures";
 import {
@@ -505,8 +505,8 @@ export function TrailPackShell() {
       : null;
   const manualRecommendation = useMemo(
     () =>
-      mode === "manual" ? generateManualEntryRecommendation(userInput) : null,
-    [mode, userInput],
+      mode === "manual" && !lookupTrail ? generateManualEntryRecommendation(userInput) : null,
+    [mode, lookupTrail, userInput],
   );
   const recommendation =
     mode === "manual"
@@ -675,6 +675,16 @@ export function TrailPackShell() {
     setLiveAiState({ status: "idle" });
   }
 
+  const pendingFocusId = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (!pendingFocusId.current) return;
+    const target = document.getElementById(pendingFocusId.current);
+    if (target) {
+      target.focus();
+      pendingFocusId.current = null;
+    }
+  });
+
   function handleLookupSelect(trail: NpsLookupTrail) {
     resetGeneratedOutput();
     setLookupTrail(trail);
@@ -685,18 +695,24 @@ export function TrailPackShell() {
     setSelectedParkId(null);
     setQuery(trail.title);
     setUserInput(seedLookupInput(trail));
+    pendingFocusId.current = "lookup-profile-heading";
+  }
+
+  function handleManualSelect() {
+    setSelectedGroupId(null);
+    const next = buildManualSelectionState(query);
+    setMode(next.mode);
+    setSelectedParkId(next.selectedParkId);
+    setSelectedTrail(next.selectedTrail);
+    setQuery(next.query);
+    setUserInput(next.userInput);
+    resetGeneratedOutput();
+    pendingFocusId.current = "manual-profile-heading";
   }
 
   function handleSuggestionSelect(suggestion: SearchSuggestion) {
     if (suggestion.type === "manual") {
-      setSelectedGroupId(null);
-      const next = buildManualSelectionState(query);
-      setMode(next.mode);
-      setSelectedParkId(next.selectedParkId);
-      setSelectedTrail(next.selectedTrail);
-      setQuery(next.query);
-      setUserInput(next.userInput);
-      resetGeneratedOutput();
+      handleManualSelect();
       return;
     }
 
@@ -721,6 +737,7 @@ export function TrailPackShell() {
     setSelectedParkId(parkId ?? SUPPORTED_PARKS.find((park) => park.name === group.park)?.id ?? null);
     setSelectedGroupId(group.id);
     setSelectedTrail(resolveGroupRoute(group));
+    pendingFocusId.current = group.routes.length > 1 ? "access-route-select" : "trail-profile-heading";
     setQuery(group.name);
     setUserInput({});
     setRouteChangeNotice(false);
@@ -760,6 +777,7 @@ export function TrailPackShell() {
   function handleParkSelect(parkId: string, parkName: string) {
     setSelectedGroupId(null);
     const next = buildParkSelectionState(parkId, parkName);
+    pendingFocusId.current = "trailpack-heading";
     setMode(next.mode);
     setSelectedParkId(next.selectedParkId);
     setSelectedTrail(next.selectedTrail);
@@ -937,7 +955,7 @@ export function TrailPackShell() {
                 </div>
               ) : null}
               {query.trim() && !lookupTrail ? (
-                <NpsTrailLookup key={query} query={query} onSelect={handleLookupSelect} />
+                <NpsTrailLookup query={query} onSelect={handleLookupSelect} onManual={mode === "manual" ? undefined : handleManualSelect} />
               ) : null}
             </div>
           ) : null}
@@ -956,7 +974,7 @@ export function TrailPackShell() {
               Change park or trail
             </button>
 
-            <h1 id="trailpack-heading" className="park-landing-title">
+            <h1 id="trailpack-heading" tabIndex={-1} className="park-landing-title">
               {selectedPark.name}
             </h1>
             <p className="park-landing-description">
@@ -994,7 +1012,7 @@ export function TrailPackShell() {
           <section className="manual-entry-notice">
             <TrailPackIcon name="info" className="h-6 w-6 shrink-0" />
             <div>
-              <h2>Manual hike entry</h2>
+              <h2 id="manual-profile-heading" tabIndex={-1}>Manual hike entry</h2>
               <p>
                 Unsupported hikes use a limited fallback list. Distance,
                 elevation gain, route type, expected time out, and current
@@ -1007,7 +1025,7 @@ export function TrailPackShell() {
         {lookupTrail ? (
           <section className="trip-details-section" aria-labelledby="lookup-profile-heading">
             <p className="section-kicker">Partial live NPS hiking record</p>
-            <h2 id="lookup-profile-heading" className="section-title">{lookupTrail.title}</h2>
+            <h2 tabIndex={-1} id="lookup-profile-heading" className="section-title">{lookupTrail.title}</h2>
             <p>{lookupTrail.park}, {lookupTrail.state}</p>
             <p className="mt-2">NPS duration: {lookupTrail.duration}. The upper estimate, {lookupTrail.durationHours} hours, seeds your time out. Editing it makes the planning duration user-provided.</p>
             <p className="mt-2">Distance, elevation gain, route type, and accessibility are unverified. Weather, daylight, and alerts are unavailable for this partial path, not checked and clear.</p>

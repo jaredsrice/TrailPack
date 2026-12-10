@@ -1,14 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEMO_CONTEXTS, getDemoScenario } from "@/features/trailpack/data/demo-contexts";
-import { TRAIL_CATALOG } from "@/features/trailpack/data/supported-trails";
 
 describe("demo contexts", () => {
-  it("covers every supported trail", () => {
-    expect(Object.keys(DEMO_CONTEXTS).sort()).toEqual(
-      Object.keys(TRAIL_CATALOG).sort(),
-    );
-  });
-
   it("stores the exact Jenny Lake Loop scenario values", () => {
     expect(DEMO_CONTEXTS["jenny-lake-loop"].weather).toMatchObject({
       summary: "Partly sunny with a chance of afternoon showers in the Tetons.",

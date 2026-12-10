@@ -1,8 +1,9 @@
+import { isForecastLocalTime, isIsoDate } from "./forecast-date";
 import { getDemoScenario } from "@/features/trailpack/data/demo-contexts";
 import {
   getSupportedParkForTrail,
   SUPPORTED_PARKS,
-  TRAIL_CATALOG,
+  getTrailById,
 } from "@/features/trailpack/data/supported-trails";
 import type {
   AlertContext,
@@ -129,15 +130,6 @@ function boundedNumber(
     : undefined;
 }
 
-function addCondition(
-  conditions: WeatherContext["conditions"],
-  condition: WeatherContext["conditions"][number],
-) {
-  if (!conditions.includes(condition)) {
-    conditions.push(condition);
-  }
-}
-
 function weatherCodeDescription(code: number | undefined): string {
   if (code === undefined) {
     return "forecast context available";
@@ -177,8 +169,8 @@ function buildForecastPeriods(
   const datePrefix = `${plannedDate}T`;
 
   for (const [index, time] of hourly.time.entries()) {
+    if (periods.length >= MAX_HOURLY_FORECAST_PERIODS) break;
     if (
-      periods.length >= MAX_HOURLY_FORECAST_PERIODS ||
       typeof time !== "string" ||
       !time.startsWith(datePrefix) ||
       !isForecastLocalTime(time)
@@ -277,59 +269,78 @@ function dailyIndexForDate(
 export function buildWeatherContextFromOpenMeteoResponse(
   response: OpenMeteoForecastResponse,
   plannedDate?: string,
-): WeatherContext {
+): WeatherContext | null {
   const daily = response.daily ?? {};
   const dailyIndex = dailyIndexForDate(response.daily, plannedDate);
   const current = plannedDate === undefined ? response.current ?? {} : {};
-  const high = round(numberAt(daily.temperature_2m_max, dailyIndex ?? -1, -150, 150));
-  const low = round(numberAt(daily.temperature_2m_min, dailyIndex ?? -1, -150, 150));
+  const dailyDate = dailyIndex === null ? undefined : daily.time?.[dailyIndex];
+  const hourlyTimes = response.hourly?.time;
+  const forecastDate = plannedDate ?? (isIsoDate(dailyDate) ? dailyDate :
+    Array.isArray(hourlyTimes) ? hourlyTimes.find(isForecastLocalTime)?.slice(0, 10) : undefined);
+  const forecastPeriods = buildForecastPeriods(response.hourly, forecastDate);
+  const hourlyTemperatures = forecastPeriods.flatMap((p) => p.temperatureF ?? []);
+  const hourlyRain = forecastPeriods.flatMap((p) => p.precipitationChance ?? []);
+  const hourlyWind = forecastPeriods.flatMap((p) => p.windMph ?? []);
+  const dailyHigh = round(numberAt(daily.temperature_2m_max, dailyIndex ?? -1, -150, 150));
+  const dailyLow = round(numberAt(daily.temperature_2m_min, dailyIndex ?? -1, -150, 150));
+  const high = dailyHigh ?? (hourlyTemperatures.length ? Math.max(...hourlyTemperatures) : undefined);
+  const low = dailyLow ?? (hourlyTemperatures.length ? Math.min(...hourlyTemperatures) : undefined);
   const currentTemperature = round(
     boundedNumber(current.temperature_2m, -150, 150),
   );
-  const precipitationChance = round(
-    numberAt(daily.precipitation_probability_max, dailyIndex ?? -1, 0, 100),
-  );
-  const windMph = round(
-    numberAt(daily.wind_speed_10m_max, dailyIndex ?? -1, 0, 300) ??
-      boundedNumber(current.wind_speed_10m, 0, 300),
-  );
+  const dailyRain = round(numberAt(daily.precipitation_probability_max, dailyIndex ?? -1, 0, 100));
+  const precipitationChance = dailyRain ?? (hourlyRain.length ? Math.max(...hourlyRain) : undefined);
+  const dailyWind = round(numberAt(daily.wind_speed_10m_max, dailyIndex ?? -1, 0, 300));
+  const windMph = dailyWind ?? (hourlyWind.length ? Math.max(...hourlyWind) : undefined)
+    ?? round(boundedNumber(current.wind_speed_10m, 0, 300));
+  const hourlyCodes = forecastPeriods.flatMap((period) => period.weatherCode ?? []);
   const weatherCode =
     numberAt(daily.weather_code, dailyIndex ?? -1, 0, 99, true) ??
     numberAt(daily.weathercode, dailyIndex ?? -1, 0, 99, true) ??
     boundedNumber(current.weather_code, 0, 99, true) ??
-    boundedNumber(current.weathercode, 0, 99, true);
-  const dailyDate = dailyIndex === null ? undefined : daily.time?.[dailyIndex];
-  const forecastDate = isIsoDate(dailyDate) ? dailyDate : undefined;
-  const forecastPeriods = buildForecastPeriods(response.hourly, forecastDate);
+    boundedNumber(current.weathercode, 0, 99, true) ??
+    (hourlyCodes.length ? Math.max(...hourlyCodes) : undefined);
+  const hasSummary = [high, low, precipitationChance, windMph, weatherCode, currentTemperature]
+    .some((value) => value !== undefined);
+  if (!hasSummary && !forecastPeriods.length) {
+    return null;
+  }
+  const codes = weatherCode === undefined ? hourlyCodes : [...hourlyCodes, weatherCode];
 
   const conditions: WeatherContext["conditions"] = [];
 
   if ((high ?? Number.NEGATIVE_INFINITY) >= 80 || (currentTemperature ?? 0) >= 75) {
-    addCondition(conditions, "heat");
+    conditions.push("heat");
   }
 
   if ((low ?? Number.POSITIVE_INFINITY) <= 40 || (currentTemperature ?? 100) <= 40) {
-    addCondition(conditions, "cold");
+    conditions.push("cold");
   }
 
-  if ((precipitationChance ?? 0) >= 40 || RAIN_CODES.has(weatherCode ?? -1)) {
-    addCondition(conditions, "rain");
+  if ((precipitationChance ?? 0) >= 40 || codes.some((code) => RAIN_CODES.has(code))) {
+    conditions.push("rain");
   }
 
-  if (SNOW_CODES.has(weatherCode ?? -1)) {
-    addCondition(conditions, "snow");
+  if (codes.some((code) => SNOW_CODES.has(code))) {
+    conditions.push("snow");
   }
 
   if ((windMph ?? 0) >= 20) {
-    addCondition(conditions, "wind");
+    conditions.push("wind");
   }
 
   if (weatherCode === 0 || weatherCode === 1 || conditions.includes("heat")) {
-    addCondition(conditions, "sun");
+    conditions.push("sun");
   }
+
+  const usesHourlyLimits = (hourlyTemperatures.length > 0 && (dailyHigh === undefined || dailyLow === undefined))
+    || (hourlyRain.length > 0 && dailyRain === undefined)
+    || (hourlyWind.length > 0 && dailyWind === undefined);
 
   return {
     plannedDate: forecastDate,
+    statusReason: !hasSummary ? "Only hourly feels-like readings are available."
+      : usesHourlyLimits ? "Missing daily limits use the available forecast hours." : undefined,
     timezone: boundedProviderText(response.timezone, 100),
     summary: buildWeatherSummary({
       high,
@@ -351,34 +362,6 @@ export function buildWeatherContextFromOpenMeteoResponse(
     retrievalStatus: "live",
     forecastPeriods,
   };
-}
-
-function hasUsableOpenMeteoData(
-  response: OpenMeteoForecastResponse,
-  plannedDate?: string,
-): boolean {
-  const daily = response.daily ?? {};
-  const dailyIndex = dailyIndexForDate(response.daily, plannedDate);
-  if (dailyIndex === null) {
-    return false;
-  }
-  const current = plannedDate === undefined ? response.current ?? {} : {};
-  const dailyDate = daily.time?.[dailyIndex];
-  const forecastDate = isIsoDate(dailyDate) ? dailyDate : undefined;
-
-  return (
-    numberAt(daily.temperature_2m_max, dailyIndex, -150, 150) !== undefined ||
-    numberAt(daily.temperature_2m_min, dailyIndex, -150, 150) !== undefined ||
-    numberAt(daily.precipitation_probability_max, dailyIndex, 0, 100) !== undefined ||
-    numberAt(daily.wind_speed_10m_max, dailyIndex, 0, 300) !== undefined ||
-    numberAt(daily.weather_code, dailyIndex, 0, 99, true) !== undefined ||
-    numberAt(daily.weathercode, dailyIndex, 0, 99, true) !== undefined ||
-    boundedNumber(current.temperature_2m, -150, 150) !== undefined ||
-    boundedNumber(current.wind_speed_10m, 0, 300) !== undefined ||
-    boundedNumber(current.weather_code, 0, 99, true) !== undefined ||
-    boundedNumber(current.weathercode, 0, 99, true) !== undefined ||
-    buildForecastPeriods(response.hourly, forecastDate).length > 0
-  );
 }
 
 export function buildDaylightContextFromSunriseSunsetResponse(
@@ -586,29 +569,6 @@ function boundedIsoDateTime(value: unknown): string | undefined {
   return normalized;
 }
 
-function isIsoDate(value: unknown): value is string {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return (
-    !Number.isNaN(parsed.getTime()) &&
-    parsed.toISOString().slice(0, 10) === value
-  );
-}
-
-function isForecastLocalTime(value: string): boolean {
-  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(value);
-  if (!match || !isIsoDate(match[1])) {
-    return false;
-  }
-
-  const hour = Number(match[2]);
-  const minute = Number(match[3]);
-  return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
-}
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
@@ -623,7 +583,7 @@ export async function fetchOpenMeteoWeatherContext(
     fetcher?: Fetcher;
   } = {},
 ): Promise<WeatherContext | null> {
-  const trail = TRAIL_CATALOG[trailId];
+  const trail = getTrailById(trailId);
   const fallback = buildSavedWeatherFallback(trailId, plannedDate);
   const unavailable = (reason: string): WeatherContext | null =>
     fallback
@@ -703,14 +663,8 @@ export async function fetchOpenMeteoWeatherContext(
     }
 
     const providerResponse = result.body as OpenMeteoForecastResponse;
-    if (!hasUsableOpenMeteoData(providerResponse, plannedDate)) {
-      return unavailable("Open-Meteo returned no usable forecast values.");
-    }
-
-    const weather = buildWeatherContextFromOpenMeteoResponse(
-      providerResponse,
-      plannedDate,
-    );
+    const weather = buildWeatherContextFromOpenMeteoResponse(providerResponse, plannedDate);
+    if (!weather) return unavailable("Open-Meteo returned no usable forecast values.");
     const daylight = await fetchSunriseSunsetDaylightContext({
       lat: trail.coordinates.lat,
       lng: trail.coordinates.lng,

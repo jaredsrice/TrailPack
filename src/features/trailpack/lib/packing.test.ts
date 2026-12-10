@@ -91,16 +91,24 @@ describe("parseExpectedHours", () => {
     expect(parseExpectedHours(undefined)).toBeNull();
     expect(parseExpectedHours("")).toBeNull();
     expect(parseExpectedHours("a while")).toBeNull();
+    expect(parseExpectedHours("-4 hours")).toBeNull();
+    expect(parseExpectedHours("not 4 hours")).toBeNull();
+    expect(parseExpectedHours("4 hours to")).toBeNull();
   });
 
   it("parses a single hour value", () => {
     expect(parseExpectedHours("4 hours")).toBe(4);
     expect(parseExpectedHours("about 6 hr")).toBe(6);
+    expect(parseExpectedHours("allow 4 hours with breaks")).toBe(4);
   });
 
   it("uses the larger value of a range to stay conservative", () => {
     expect(parseExpectedHours("4-6 hours")).toBe(6);
     expect(parseExpectedHours("5 to 7 hrs")).toBe(7);
+    expect(parseExpectedHours("45 min to 60 min")).toBe(1);
+    expect(parseExpectedHours("90-30 minutes")).toBe(1.5);
+    expect(parseExpectedHours("30 minutes to 1 hour")).toBe(1);
+    expect(parseExpectedHours("1 hour 45 minutes to 2 hours")).toBe(2);
   });
 
   it("converts bare minutes to hours", () => {
@@ -112,16 +120,16 @@ describe("parseExpectedHours", () => {
     expect(parseExpectedHours("1 hour 30 minutes")).toBeCloseTo(1.5, 5);
     expect(parseExpectedHours("2 hours 15 min")).toBeCloseTo(2.25, 5);
     expect(parseExpectedHours("1 hr 45 mins")).toBeCloseTo(1.75, 5);
+    expect(parseExpectedHours("1 hour, 30 minutes")).toBe(1.5);
+    expect(parseExpectedHours("1h30m")).toBe(1.5);
+    expect(parseExpectedHours("1h30")).toBe(1.5);
+    expect(parseExpectedHours("2:30")).toBe(2.5);
   });
 
   it("parses decimal hours", () => {
     expect(parseExpectedHours("5.5 hours")).toBe(5.5);
   });
 
-  it("does not misread mixed units as a large hour count", () => {
-    // Regression: "1 hour 30 minutes" must not be read as 30 hours.
-    expect(parseExpectedHours("1 hour 30 minutes")).toBeLessThan(2);
-  });
 });
 
 describe("analyzeTrailConditions", () => {
@@ -858,6 +866,9 @@ describe("manual entry fallback", () => {
     expect(joined).toMatch(/distance/i);
     expect(joined).toMatch(/elevation/i);
     expect(joined).toMatch(/route type/i);
+    const flat = generateManualEntryRecommendation({ elevationGainFeet: "0 ft", expectedDuration: "a while" });
+    expect(flat.missingDetails.join(" ")).not.toMatch(/elevation/i);
+    expect(flat.missingDetails.join(" ")).toMatch(/expected time/i);
   });
 
   it("responds to provided duration and trail conditions", () => {
@@ -890,6 +901,7 @@ describe("manual entry fallback", () => {
     expect(names(rec.essential)).toContain("Water");
     expect(names(rec.essential)).toContain("Food");
     expect(rec.confidenceNote).toMatch(/6.2 mi/);
+    expect(generateManualEntryRecommendation({ distanceMiles: ".5 miles" }).confidenceNote).toContain("0.5 mi");
     expect(rec.confidenceNote).toMatch(/900 ft/);
     expect(rec.confidenceNote).toMatch(/loop/i);
 

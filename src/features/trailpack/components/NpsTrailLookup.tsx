@@ -13,16 +13,21 @@ const messages: Record<Exclude<NpsLookupOutcome["status"], "ok">, string> = {
   unavailable: "Live NPS lookup is unavailable.",
 };
 
-export function NpsTrailLookup({ query, onSelect }: { query: string; onSelect: (trail: NpsLookupTrail) => void }) {
+export function NpsTrailLookup({ query, onSelect, onManual }: {
+  query: string;
+  onSelect: (trail: NpsLookupTrail) => void;
+  onManual?: () => void;
+}) {
   const [parkCode, setParkCode] = useState<NpsLookupQuery["parkCode"]>("zion");
   const [state, setState] = useState<NpsLookupOutcome | { status: "idle" | "loading" }>({ status: "idle" });
   const active = useRef<AbortController | null>(null);
-  useEffect(() => () => active.current?.abort(), []);
-  function clear() {
-    active.current?.abort();
-    active.current = null;
+  useEffect(() => {
     setState({ status: "idle" });
-  }
+    return () => {
+      active.current?.abort();
+      active.current = null;
+    };
+  }, [query, parkCode]);
   async function search() {
     const input = parseLookupQuery({ q: query, parkCode });
     if (!input) { setState({ status: "invalid-query" }); return; }
@@ -81,7 +86,7 @@ export function NpsTrailLookup({ query, onSelect }: { query: string; onSelect: (
       <label className="mt-3 block text-sm">
         NPS lookup park
         <select className="mt-1 block w-full rounded-lg border border-slate-300 bg-white p-3"
-          value={parkCode} onChange={(event) => { clear(); setParkCode(event.target.value as NpsLookupQuery["parkCode"]); }}>
+          value={parkCode} onChange={(event) => setParkCode(event.target.value as NpsLookupQuery["parkCode"])}>
           {Object.entries(NPS_LOOKUP_PARKS).map(([id, park]) => <option key={id} value={id}>{park.name}</option>)}
         </select>
       </label>
@@ -91,8 +96,11 @@ export function NpsTrailLookup({ query, onSelect }: { query: string; onSelect: (
       <div role="status" className="mt-3 text-sm">
         {state.status === "loading" ? "Looking for matching hiking records." :
           state.status === "ok" ? `${state.results.length} matching records. Confirm the name and park before choosing.` :
-          state.status !== "idle" ? `${messages[state.status]} Manual entry is still available in Suggestions above.` : null}
+          state.status !== "idle" ? `${messages[state.status]} Manual entry is still available.` : null}
       </div>
+      {onManual && state.status !== "ok" && state.status !== "idle" && state.status !== "loading" ? (
+        <button type="button" className="suggestion-button mt-2" onClick={onManual}>Continue with manual entry</button>
+      ) : null}
       {state.status === "ok" ? <ul className="mt-3 space-y-3">
         {state.results.map((trail) => <li key={trail.id} className="rounded-lg border border-slate-200 p-3">
           <p className="font-semibold">{trail.title}</p>

@@ -6,7 +6,7 @@ provider credentials.
 ## Requirements
 
 - Git
-- Node.js 20.9 or newer
+- Node.js 24 for development and the complete test suite (the version used in CI)
 - npm
 
 Vercel currently builds the hosted application with Node.js 24.

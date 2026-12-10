@@ -1,3 +1,4 @@
+import { isForecastLocalTime, isIsoDate } from "./forecast-date";
 import type {
   DaylightContext,
   RetrievalStatus,
@@ -189,7 +190,7 @@ function parseForecastPeriods(
   for (const period of value) {
     if (
       !isRecord(period) ||
-      !isForecastTime(period.time) ||
+      !isForecastLocalTime(period.time) ||
       !isRequiredString(period.condition, 100) ||
       !isOptionalNumber(period.temperatureF, -150, 150) ||
       !isOptionalNumber(period.apparentTemperatureF, -150, 150) ||
@@ -331,32 +332,5 @@ function isOptionalRetrievalStatus(
 }
 
 function isOptionalIsoDate(value: unknown): value is string | undefined {
-  return value === undefined || (typeof value === "string" && isIsoDate(value));
-}
-
-function isIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return (
-    !Number.isNaN(parsed.getTime()) &&
-    parsed.toISOString().slice(0, 10) === value
-  );
-}
-
-function isForecastTime(value: unknown): value is string {
-  if (typeof value !== "string") {
-    return false;
-  }
-
-  const match = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2})$/.exec(value);
-  if (!match || !isIsoDate(match[1])) {
-    return false;
-  }
-
-  const hour = Number(match[2]);
-  const minute = Number(match[3]);
-  return hour >= 0 && hour <= 23 && minute >= 0 && minute <= 59;
+  return value === undefined || isIsoDate(value);
 }

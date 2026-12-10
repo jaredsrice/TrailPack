@@ -57,6 +57,13 @@ jobs:
       - name: Stress-test refreshed recommendations
         run: npm run scenario:stress
 
+      - name: Check that a snapshot-only refresh contains all required changes
+        run: |
+          if ! git diff --quiet -- docs/evidence/hiker-scenario-stress-report.md; then
+            echo "::error::The refreshed facts also changed the scenario report. Review and submit both files together using docs/testing.md."
+            exit 1
+          fi
+
       - name: Type-check refreshed source data
         run: npm run typecheck
 

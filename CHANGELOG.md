@@ -6,7 +6,23 @@ verification records remain available in the [documentation archive](docs/archiv
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and TrailPack uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.8.2] - 2026-12-10
+
+### Fixed
+
+- Interpret compact and mixed-unit hike durations consistently. Keep a flat
+  route's zero elevation gain and ask again when a duration cannot be read.
+- Use date-matched hourly forecasts when daily values are missing. Attribute
+  mixed-route time estimates to TrailPack in the optional plan review.
+- Keep the selected NPS park while correcting a search and offer manual entry
+  directly after an unsuccessful lookup. Preserve the manual form once opened.
+- Keep private-save feedback with the list that was submitted and allow a
+  failed deletion to be retried from the same saved plan. Announce save results
+  to screen readers.
+- Keep free-form notes out of the browser's AI request.
+- Update Next.js, sharp and affected development dependencies to patched
+  versions within their existing major release lines. Restore Firefox checks on
+  macOS 27 with the updated Playwright browser.
 
 ## [0.8.1] - 2026-09-12
 

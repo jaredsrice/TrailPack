@@ -41,7 +41,7 @@ export function getTrailsForPark(parkId: string): TrailProfile[] {
 export function getSupportedParkForTrail(trailId: string): SupportedPark | null {
   return (
     SUPPORTED_PARKS.find((park) =>
-      [...park.trailIds, ...park.publicTrailIds].includes(trailId),
+      park.trailIds.includes(trailId) || park.publicTrailIds.includes(trailId),
     ) ?? null
   );
 }

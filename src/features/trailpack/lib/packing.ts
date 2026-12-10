@@ -1,3 +1,4 @@
+import { formatClock, parseIsoClock, parseUserClock } from "./clock-time";
 import type {
   AlertContext,
   PackingItem,
@@ -83,78 +84,37 @@ export const NPS_WATER_TREATMENT_URL =
  * endpoint is used so recommendations stay conservative.
  */
 export function parseExpectedHours(input?: string): number | null {
-  if (!input) {
-    return null;
-  }
+  if (!input) return null;
 
-  const normalized = input.toLowerCase();
+  const duration = input.trim().toLowerCase()
+    .replace(/^(?:(?:about|around|approximately|roughly|allow)\s+|~\s*)/, "")
+    .replace(/\s+(?:with breaks|\+ boat time \(estimate\))$/, "");
+  const endpoints = duration.split(/\s*(?:[-–—]|\bto\b|\bor\b)\s*/);
+  if (endpoints.length > 2) return null;
 
-  let minutes = 0;
-  let hasMinutes = false;
-  const minuteRegex = /(\d+(?:\.\d+)?)\s*(?:minutes|minute|mins|min)\b/g;
-  for (let match = minuteRegex.exec(normalized); match; match = minuteRegex.exec(normalized)) {
-    const value = Number.parseFloat(match[1]);
-    if (Number.isFinite(value)) {
-      minutes += value;
-      hasMinutes = true;
-    }
-  }
-
-  let hours = 0;
-  let hasHours = false;
-  const hourUnit = "(?:hours|hour|hrs|hr|h)";
-  const rangeMatch = normalized.match(
-    new RegExp(`(\\d+(?:\\.\\d+)?)\\s*(?:-|–|—|to)\\s*(\\d+(?:\\.\\d+)?)\\s*${hourUnit}\\b`),
-  );
-  if (rangeMatch) {
-    hours = Math.max(Number.parseFloat(rangeMatch[1]), Number.parseFloat(rangeMatch[2]));
-    hasHours = Number.isFinite(hours);
-  } else {
-    const hourRegex = new RegExp(`(\\d+(?:\\.\\d+)?)\\s*${hourUnit}\\b`, "g");
-    const hourValues: number[] = [];
-    for (let match = hourRegex.exec(normalized); match; match = hourRegex.exec(normalized)) {
-      const value = Number.parseFloat(match[1]);
-      if (Number.isFinite(value)) {
-        hourValues.push(value);
-      }
-    }
-    if (hourValues.length > 0) {
-      hours = Math.max(...hourValues);
-      hasHours = true;
-    }
-  }
-
-  if (hasHours || hasMinutes) {
-    const total = (hasHours ? hours : 0) + (hasMinutes ? minutes / 60 : 0);
-    return Number.isFinite(total) ? total : null;
-  }
-
-  // Fallback: a bare number with no unit is treated as hours.
-  const bareNumbers = normalized.match(/\d+(?:\.\d+)?/g);
-  if (bareNumbers) {
-    const parsed = bareNumbers
-      .map((value) => Number.parseFloat(value))
-      .filter((value) => Number.isFinite(value));
-    if (parsed.length > 0) {
-      return Math.max(...parsed);
-    }
-  }
-
-  return null;
+  // An unlabelled endpoint inherits the written unit, as in "20-45 minutes".
+  const firstUnit = duration.match(/\d\s*([hm])/i)?.[1];
+  const hours = endpoints.map((end) => durationEndpointHours(end, firstUnit === "m"));
+  return hours.every((value) => Number.isFinite(value) && value > 0) ? Math.max(...hours) : null;
 }
 
-function parsePositiveNumber(input?: string): number | null {
-  if (!input) {
-    return null;
-  }
+function durationEndpointHours(value: string, bareMinutes: boolean): number {
+  const clock = /^(\d+):([0-5]\d)$/.exec(value);
+  if (clock) return Number(clock[1]) + Number(clock[2]) / 60;
 
-  const match = input.match(/\d+(?:\.\d+)?/);
-  if (!match) {
-    return null;
-  }
+  const hours = /^(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)(?:\s*,?\s*(?:and\s+)?(\d+(?:\.\d+)?)\s*(?:minutes?|mins?|m)?)?$/.exec(value);
+  if (hours) return Number(hours[1]) + Number(hours[2] ?? 0) / 60;
 
-  const value = Number.parseFloat(match[0]);
-  return Number.isFinite(value) && value > 0 ? value : null;
+  const minutes = /^(\d+(?:\.\d+)?)\s*(minutes?|mins?|m)?$/.exec(value);
+  if (minutes) return Number(minutes[1]) / (minutes[2] || bareMinutes ? 60 : 1);
+  return NaN;
+}
+
+function parseNonnegativeNumber(input?: string): number | null {
+  const match = input?.match(/[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)/);
+  if (!match) return null;
+  const value = Number(match[0].replaceAll(",", ""));
+  return Number.isFinite(value) && value >= 0 ? value : null;
 }
 
 function formatManualNumber(value: number): string {
@@ -265,39 +225,12 @@ function parseLocalTimeOnDate({
   time?: string;
   referenceIso?: string;
 }): Date | null {
-  if (!date || !time) {
-    return null;
-  }
-
-  const match = time.trim().match(/^(\d{1,2})(?::(\d{2})(?::\d{2})?)?\s*(am|pm)?$/i);
-  if (!match) {
-    return null;
-  }
-
-  const hour = Number.parseInt(match[1], 10);
-  const minute = match[2] ? Number.parseInt(match[2], 10) : 0;
-  const meridiem = match[3]?.toLowerCase();
-
-  if (minute > 59) {
-    return null;
-  }
-
-  let hour24 = hour;
-  if (meridiem) {
-    if (hour < 1 || hour > 12) {
-      return null;
-    }
-    hour24 = hour % 12;
-    if (meridiem === "pm") {
-      hour24 += 12;
-    }
-  } else if (hour > 23) {
-    return null;
-  }
-
+  const clock = parseUserClock(time);
+  if (!date || !clock) return null;
+  const { hour, minute } = clock;
   const timezoneSuffix = getTimezoneSuffix(referenceIso);
   const parsed = new Date(
-    `${date}T${hour24.toString().padStart(2, "0")}:${minute
+    `${date}T${hour.toString().padStart(2, "0")}:${minute
       .toString()
       .padStart(2, "0")}:00${timezoneSuffix}`,
   );
@@ -313,17 +246,9 @@ function parseIsoDate(isoValue?: string): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
-function formatClock(isoValue?: string): string | null {
-  const match = isoValue?.match(/T(\d{2}):(\d{2})/);
-  if (!match) {
-    return null;
-  }
-
-  const hour = Number.parseInt(match[1], 10);
-  const minute = match[2];
-  const period = hour >= 12 ? "PM" : "AM";
-  const hour12 = hour % 12 || 12;
-  return `${hour12}:${minute} ${period}`;
+function formatDaylightTime(value?: string): string | null {
+  const clock = parseIsoClock(value);
+  return clock ? formatClock(clock) : null;
 }
 
 interface HeadlampDecision {
@@ -349,7 +274,7 @@ function buildHeadlampDecision(
   const civilTwilightEnd = parseIsoDate(daylight?.civilTwilightEnd);
 
   if (start && civilTwilightBegin && start < civilTwilightBegin) {
-    const twilightBegin = formatClock(daylight?.civilTwilightBegin);
+    const twilightBegin = formatDaylightTime(daylight?.civilTwilightBegin);
     return {
       placement: "essential",
       reason: twilightBegin
@@ -362,7 +287,7 @@ function buildHeadlampDecision(
   if (start && expectedHours !== null && civilTwilightEnd) {
     const finish = new Date(start.getTime() + expectedHours * 60 * 60 * 1000);
     if (finish > civilTwilightEnd) {
-      const twilightEnd = formatClock(daylight?.civilTwilightEnd);
+      const twilightEnd = formatDaylightTime(daylight?.civilTwilightEnd);
       return {
         placement: "essential",
         reason: twilightEnd
@@ -373,8 +298,8 @@ function buildHeadlampDecision(
     }
 
     if (sunset && finish > sunset) {
-      const sunsetText = formatClock(daylight?.sunset);
-      const twilightEnd = formatClock(daylight?.civilTwilightEnd);
+      const sunsetText = formatDaylightTime(daylight?.sunset);
+      const twilightEnd = formatDaylightTime(daylight?.civilTwilightEnd);
       return {
         placement: "optional",
         reason:
@@ -1932,7 +1857,7 @@ export function generatePackingRecommendation(
     );
   }
 
-  if (!userInput.expectedDuration) {
+  if (expectedHours === null) {
     missingDetails.push(
       "Your expected time out improves food, water, and daylight/headlamp guidance.",
     );
@@ -1964,8 +1889,8 @@ export function generatePackingRecommendation(
 export function generateManualEntryRecommendation(
   userInput: UserHikeInput = {},
 ): PackingRecommendation {
-  const distanceMiles = parsePositiveNumber(userInput.distanceMiles);
-  const elevationGainFeet = parsePositiveNumber(userInput.elevationGainFeet);
+  const distanceMiles = parseNonnegativeNumber(userInput.distanceMiles) || null;
+  const elevationGainFeet = parseNonnegativeNumber(userInput.elevationGainFeet);
   const routeType =
     userInput.routeType && userInput.routeType !== "unknown" ? userInput.routeType : null;
   const expectedHours = parseExpectedHours(userInput.expectedDuration);
@@ -2212,15 +2137,9 @@ export function generateManualEntryRecommendation(
     );
   }
 
-  if (!userInput.expectedDuration) {
+  if (expectedHours === null) {
     missingDetails.push(
       "Your expected time out would improve hydration and food sizing for this fallback list.",
-    );
-  }
-
-  if (!userInput.startTime) {
-    missingDetails.push(
-      "Your start time would improve daylight and headlamp guidance for this fallback list.",
     );
   }
 

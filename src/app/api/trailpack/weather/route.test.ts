@@ -60,6 +60,7 @@ describe("GET /api/trailpack/weather", () => {
 
     expect(missing.status).toBe(400);
     expect(unsupported.status).toBe(400);
+    expect((await GET(request("trailId=constructor"))).status).toBe(400);
     expect(missing.headers.get("cache-control")).toBe("no-store");
     expect(unsupported.headers.get("cache-control")).toBe("no-store");
     expect(fetchWeatherMock).not.toHaveBeenCalled();

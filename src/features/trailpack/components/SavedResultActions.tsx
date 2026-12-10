@@ -27,7 +27,11 @@ export function SavedResultActions({
   recommendation: PackingRecommendation;
 }) {
   const [accountState, setAccountState] = useState<AccountState>({ status: "loading" });
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [save, setSave] = useState<{
+    recommendation: PackingRecommendation;
+    status: "saving" | "saved" | "error";
+  } | null>(null);
+  const saveState = save?.recommendation === recommendation ? save.status : "idle";
   const [accountError, setAccountError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -93,14 +97,14 @@ export function SavedResultActions({
   }
 
   async function handleSave() {
-    setSaveState("saving");
+    setSave({ recommendation, status: "saving" });
     try {
       await saveResultFromRoute(
         buildSavedResultDraft({ trail, userInput, recommendation }),
       );
-      setSaveState("saved");
+      setSave((current) => current?.recommendation === recommendation ? { recommendation, status: "saved" } : current);
     } catch {
-      setSaveState("error");
+      setSave((current) => current?.recommendation === recommendation ? { recommendation, status: "error" } : current);
     }
   }
 
@@ -116,7 +120,7 @@ export function SavedResultActions({
         // Supabase removes the local session even when its remote global
         // sign-out request returns an error.
         setAccountState({ status: "signed-out" });
-        setSaveState("idle");
+        setSave(null);
         setAccountError(
           "Signed out on this device, but TrailPack could not confirm sign-out with the account service.",
         );
@@ -127,7 +131,7 @@ export function SavedResultActions({
       return;
     }
     setAccountState({ status: "signed-out" });
-    setSaveState("idle");
+    setSave(null);
   }
 
   return (
@@ -141,7 +145,7 @@ export function SavedResultActions({
           <p className="mt-1 max-w-2xl text-sm text-slate-700">
             {accountState.status === "signed-in"
               ? "Keep a private copy so you can return to it later."
-              : "Guest planning and review are complete. Sign in only if you want a private copy."}
+              : "To save a private copy, sign in, then generate your list again when you return."}
           </p>
         </div>
 
@@ -192,8 +196,10 @@ export function SavedResultActions({
           <button type="button" onClick={handleSignOut} className="font-semibold text-emerald-900 underline underline-offset-2">
             Sign out
           </button>
-          {saveState === "saved" ? <span className="font-medium text-emerald-800">Saved privately.</span> : null}
-          {saveState === "error" ? <span className="font-medium text-red-800">TrailPack could not save this plan. Please try again.</span> : null}
+          <span role="status">
+            {saveState === "saved" ? <span className="font-medium text-emerald-800">Saved privately.</span> : null}
+            {saveState === "error" ? <span className="font-medium text-red-800">TrailPack could not save this plan. Please try again.</span> : null}
+          </span>
         </div>
       ) : null}
 
