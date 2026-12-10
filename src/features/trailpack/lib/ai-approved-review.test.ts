@@ -93,9 +93,15 @@ describe("approved AI explanation selection", () => {
     expect(result.review.review.tripSummary).not.toMatch(/sun protection and water/i);
   });
 
+  it("attributes a mixed walk and boat estimate to TrailPack", () => {
+    const contract = completeInput();
+    contract.trail.id = "inspiration-point-boat-back";
+    expect(approvedReviewFacts(contract).profile).toContain("TrailPack estimates 2–4 hours + boat time");
+  });
+
   it("labels a calculated finish that crosses midnight", async () => {
     const contract = completeInput();
-    contract.userInput.startTime = "11 PM";
+    contract.userInput.startTime = "23:00:00";
     const result = await requestLiveAiReview(contract, {
       apiKey: "fake",
       fetchImpl: async () => response({ summaryIds: ["forecast-rain"] }),

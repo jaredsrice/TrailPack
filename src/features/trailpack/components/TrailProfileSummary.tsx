@@ -22,7 +22,7 @@ export function TrailProfileSummary({ trail }: { trail: TrailProfile }) {
       <div className="section-heading-row">
         <div>
           <p className="section-kicker">Selected trail</p>
-          <h2 id="trail-profile-heading" className="section-title">
+          <h2 tabIndex={-1} id="trail-profile-heading" className="section-title">
             <span className="sr-only">Trail profile for </span>
             {trail.name}
           </h2>

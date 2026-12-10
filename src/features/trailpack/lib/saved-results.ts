@@ -57,7 +57,7 @@ export function buildSavedResultDraft({
   const tripInputs = pickSavedTripInputs(userInput);
   const trailSummary = buildTrailSummary(trail, tripInputs, recommendation);
   const inputSourceLabels: SourceLabel[] =
-    Object.keys(tripInputs).length > 0 ? ["user-provided"] : [];
+    Object.values(tripInputs).some(Boolean) ? ["user-provided"] : [];
 
   return {
     trailSummary,

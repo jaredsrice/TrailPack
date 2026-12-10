@@ -11,7 +11,9 @@ timing, forecast context, official notices, and reported trail conditions.
    intend to use.
 4. Review the trail facts, access notes, source information, weather state, and
    current National Park Service notices.
-5. Add your date, start time, expected duration, and known conditions.
+5. Add your date, start time, expected duration, and known conditions. Enter a
+   duration such as `1h30m` or `4–6 hours`. For a range, TrailPack plans for
+   the longer time.
 6. Select **Generate packing list**.
 7. Review critical items, optional items, trip warnings, and the explanation of
    why each recommendation appears.
@@ -72,6 +74,8 @@ The guest planner includes the full rule-based packing list and standard plan
 review. No account is required.
 
 Google sign-in adds private saved plans and a limited Gemini explanation review.
+If you generated a list as a guest, generate it again after returning from sign-in
+and select **Save this plan**.
 After generating a plan, the user must explicitly request the Gemini review and
 accept the displayed 18-or-older and data-sharing notice. Gemini selects approved
 explanation highlights; TrailPack supplies the wording. The server validates the

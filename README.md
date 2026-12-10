@@ -30,9 +30,14 @@ their sources.
   best next step.
 - Enter basic facts manually for an unsupported hike and receive a limited list.
 
+TrailPack 0.8.2 accepts durations such as `1h30m` and
+`45 min to 1 hour`. The planner also uses hourly readings for the selected date
+when daily forecast values are missing. See the [maintenance audit](docs/validation/2026-12-10-maintenance-audit.md)
+for the findings and verification.
+
 ## Current coverage
 
-Release 0.8.1 adds the plain-language data notice, explicit Gemini choice,
+Release 0.8.1 added the plain-language data notice, explicit Gemini choice,
 bulk saved-plan deletion, and focused keyboard and page-structure repairs.
 Release 0.8.0 added a separate live NPS lookup for Zion, Acadia, and Bryce
 Canyon. Its partial results use NPS duration
@@ -79,8 +84,7 @@ evidence.
 
 ## Try it locally
 
-TrailPack uses Node.js 20.9 or newer; the hosted application builds with Node.js
-24.
+Use Node.js 24 for local development, CI, and production builds.
 
 ```sh
 npm ci
@@ -167,9 +171,8 @@ lookup. See the [requirements status](docs/requirements-status.md) for the final
 requirement assessment. Release 0.8.1 closes the current website, privacy, and
 accessibility review for an academic presentation or small demonstration.
 
-The repository is now in maintenance mode. There is no active feature backlog,
-open pull request, or open issue. Provider maintenance and security updates may
-still require normal review. A broader public or commercial release requires
+The repository is in maintenance mode with no active feature backlog. Provider
+maintenance and security updates go through normal review. A broader public or commercial release requires
 the owner and legal-review decisions recorded in the
 [website and privacy audit](docs/validation/2026-09-12-website-privacy-release-audit.md).
 

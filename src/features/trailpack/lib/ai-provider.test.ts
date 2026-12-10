@@ -474,7 +474,11 @@ describe("live AI provider boundary", () => {
     const privateNote = "private transportation and medical note";
     const fetchImpl = asFetch(async () => geminiResponse(savedDraft()));
 
-    await requestLiveAiReview(buildInput({ notes: privateNote }), {
+    const input = buildInput({ notes: privateNote.repeat(200) });
+    expect(input.userInput).not.toHaveProperty("notes");
+    // Older clients may still include this field when requesting review.
+    input.userInput.notes = privateNote;
+    await requestLiveAiReview(input, {
       apiKey: "test-key",
       fetchImpl,
     });

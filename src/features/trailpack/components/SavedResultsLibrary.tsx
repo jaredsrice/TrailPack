@@ -18,6 +18,7 @@ type LibraryState =
 export function SavedResultsLibrary() {
   const [state, setState] = useState<LibraryState>({ status: "loading" });
   const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [failedDeleteId, setFailedDeleteId] = useState<string | null>(null);
   const [deleteAllState, setDeleteAllState] = useState<"idle" | "confirming" | "deleting" | "done" | "error">("idle");
 
   useEffect(() => {
@@ -61,6 +62,7 @@ export function SavedResultsLibrary() {
 
   async function handleDelete(id: string) {
     setDeletingId(id);
+    setFailedDeleteId(null);
     try {
       await deleteSavedResultFromRoute(id);
       setState((current) =>
@@ -69,7 +71,7 @@ export function SavedResultsLibrary() {
           : current,
       );
     } catch {
-      setState({ status: "error" });
+      setFailedDeleteId(id);
     } finally {
       setDeletingId(null);
     }
@@ -80,6 +82,7 @@ export function SavedResultsLibrary() {
     try {
       await deleteAllSavedResultsFromRoute();
       setState({ status: "ready", results: [] });
+      setFailedDeleteId(null);
       setDeleteAllState("done");
     } catch {
       setDeleteAllState("error");
@@ -129,7 +132,7 @@ export function SavedResultsLibrary() {
             <button
               type="button"
               onClick={() => setDeleteAllState("confirming")}
-              disabled={deleteAllState === "deleting"}
+              disabled={deleteAllState === "deleting" || deletingId !== null}
               className="mt-4 rounded-lg border border-red-700 px-4 py-2 text-sm font-semibold text-red-900 disabled:cursor-wait disabled:opacity-70"
             >
               {deleteAllState === "deleting" ? "Deleting…" : "Delete all saved plans"}
@@ -157,13 +160,14 @@ export function SavedResultsLibrary() {
                 <button
                   type="button"
                   onClick={() => handleDelete(result.id)}
-                  disabled={deletingId === result.id}
+                  disabled={deletingId !== null || deleteAllState === "deleting" || deleteAllState === "confirming"}
                   className="self-start rounded-lg border border-red-300 px-3 py-2 text-sm font-semibold text-red-800 disabled:cursor-wait disabled:opacity-70"
                 >
                   {deletingId === result.id ? "Deleting…" : "Delete"}
                 </button>
               </div>
 
+              {failedDeleteId === result.id ? <p role="alert" className="mt-3 text-red-800">This plan could not be deleted. Please try again.</p> : null}
               <div className="mt-4 flex flex-wrap gap-2">
                 {result.sourceLabels.map((label) => <SourceBadge key={label} label={label as SourceLabel} />)}
               </div>

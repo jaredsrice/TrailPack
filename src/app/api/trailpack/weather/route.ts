@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { TRAIL_CATALOG } from "@/features/trailpack/data/supported-trails";
+import { isIsoDate } from "@/features/trailpack/lib/forecast-date";
+import { getTrailById } from "@/features/trailpack/data/supported-trails";
 import { fetchOpenMeteoWeatherContext } from "@/features/trailpack/lib/external-context";
 
 export async function GET(request: NextRequest) {
@@ -13,14 +14,14 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (!TRAIL_CATALOG[trailId]) {
+  if (!getTrailById(trailId)) {
     return NextResponse.json(
       { error: "Unsupported trailId query parameter." },
       { status: 400, headers: { "Cache-Control": "no-store" } },
     );
   }
 
-  if (plannedDate && !isValidIsoDate(plannedDate)) {
+  if (plannedDate && !isIsoDate(plannedDate)) {
     return NextResponse.json(
       { error: "Invalid date query parameter." },
       { status: 400, headers: { "Cache-Control": "no-store" } },
@@ -41,16 +42,4 @@ export async function GET(request: NextRequest) {
   return NextResponse.json(weather, {
     headers: { "Cache-Control": "no-store" },
   });
-}
-
-function isValidIsoDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
-    return false;
-  }
-
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return (
-    !Number.isNaN(parsed.getTime()) &&
-    parsed.toISOString().slice(0, 10) === value
-  );
 }

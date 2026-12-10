@@ -111,7 +111,7 @@ export function MissingDetailPrompts({
 
         <label className="block text-sm">
           <span className="font-medium text-slate-700">What time will you start?</span>
-          <span className="ml-1 text-xs text-emerald-700">(affects headlamp)</span>
+          <span className="ml-1 text-xs text-emerald-700">{showManualFields ? "(planning time only)" : "(affects headlamp)"}</span>
           <input
             type="text"
             placeholder="e.g. 10 AM or 14:30"
@@ -148,6 +148,7 @@ export function MissingDetailPrompts({
           <input
             type="text"
             placeholder="e.g. dry, muddy near the inlet, patchy snow"
+            maxLength={2_000}
             value={value.trailConditions ?? ""}
             onChange={(event) =>
               onChange({

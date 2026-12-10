@@ -1,3 +1,4 @@
+import { formatClock, parseUserClock } from "./clock-time";
 import { getTrailById } from "../data/supported-trails";
 import { analyzeTrailConditions, parseExpectedHours } from "./packing";
 import { buildGuardedAiFallback, type AiContractInput, type GuardedAiReviewResult } from "./ai-contract";
@@ -65,14 +66,15 @@ function buildProfileAssessment(
     : expectedHours === null
       ? ""
       : ` Your ${formatHours(expectedHours)} plan is used for food, water, and daylight guidance.`;
-  const officialHours = parseExpectedHours(trail.estimatedDuration.value);
-  const effort = officialHours !== null &&
-    (officialHours >= 3 || trail.distanceMiles.value >= 5 || (trail.elevationGainFeet.value ?? 0) >= 1_000)
+  const profileHours = parseExpectedHours(trail.estimatedDuration.value);
+  const effort = profileHours !== null &&
+    (profileHours >= 3 || trail.distanceMiles.value >= 5 || (trail.elevationGainFeet.value ?? 0) >= 1_000)
     ? "plan for a sustained half-day effort"
     : "this is a shorter outing rather than a half-day route";
 
+  const estimateSource = trail.estimatedDuration.label === "inferred" ? "TrailPack" : "NPS";
   return `${trail.name} is ${difficultyArticle} ${trail.difficulty.value} ${distance}-mile ${routeType} with ${gain}. ` +
-    `NPS estimates ${trail.estimatedDuration.value}, so ${effort}.${enteredDuration}`;
+    `${estimateSource} estimates ${trail.estimatedDuration.value}, so ${effort}.${enteredDuration}`;
 }
 
 function formatHours(hours: number): string {
@@ -83,41 +85,16 @@ function buildTimingWindow(
   startTime: string | undefined,
   expectedHours: number | null,
 ): string | null {
-  const startMinutes = parseClockMinutes(startTime);
-  if (startMinutes === null || expectedHours === null) {
+  const start = parseUserClock(startTime);
+  if (start === null || expectedHours === null) {
     return null;
   }
 
-  const finishMinutes = startMinutes + Math.round(expectedHours * 60);
+  const finishMinutes = start.hour * 60 + start.minute + Math.round(expectedHours * 60);
+  const finish = { hour: Math.floor(finishMinutes / 60) % 24, minute: finishMinutes % 60 };
   const nextDay = finishMinutes >= 24 * 60;
   const duration = durationPhrase(expectedHours);
-  return `A ${formatClockMinutes(startMinutes)} start and ${duration} estimate put the planned finish around ${formatClockMinutes(finishMinutes)}${nextDay ? " the next day" : ""}. TrailPack uses that window for daylight and headlamp decisions.`;
-}
-
-function parseClockMinutes(value?: string): number | null {
-  const match = value?.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
-  if (!match) {
-    return null;
-  }
-  const hour = Number.parseInt(match[1], 10);
-  const minute = match[2] ? Number.parseInt(match[2], 10) : 0;
-  const meridiem = match[3]?.toLowerCase();
-  if (minute > 59 || (meridiem ? hour < 1 || hour > 12 : hour > 23)) {
-    return null;
-  }
-  const hour24 = meridiem
-    ? hour % 12 + (meridiem === "pm" ? 12 : 0)
-    : hour;
-  return hour24 * 60 + minute;
-}
-
-function formatClockMinutes(totalMinutes: number): string {
-  const minutesInDay = 24 * 60;
-  const normalized = ((totalMinutes % minutesInDay) + minutesInDay) % minutesInDay;
-  const hour24 = Math.floor(normalized / 60);
-  const minute = normalized % 60;
-  const hour = hour24 % 12 || 12;
-  return `${hour}:${minute.toString().padStart(2, "0")} ${hour24 >= 12 ? "PM" : "AM"}`;
+  return `A ${formatClock(start)} start and ${duration} estimate put the planned finish around ${formatClock(finish)}${nextDay ? " the next day" : ""}. TrailPack uses that window for daylight and headlamp decisions.`;
 }
 
 function durationPhrase(hours: number): string {

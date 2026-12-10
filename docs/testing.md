@@ -21,6 +21,11 @@ for the affected boundaries.
 The browser suite runs serially in Firefox with reduced motion and stores
 failure screenshots or traces under `/tmp/trailpack-playwright-results/`.
 
+Every route with unavailable demo weather gets the narrow-screen guest flow.
+The desktop pass covers a single route, a shuttle choice, and a mixed itinerary.
+Run `TRAILPACK_FULL_BROWSER_MATRIX=1 npm run test:a11y` for every route in
+that group at both widths.
+
 ## Complete application gate
 
 Run from the repository root:
@@ -48,6 +53,11 @@ permission to overwrite official facts immediately. Review page identity,
 route section, bounds, and repeated-read agreement first. The guarded apply mode
 is `npm run refresh:nps-sources` and may change only the managed snapshot after
 all safety checks pass.
+
+The monthly workflow publishes snapshot-only refreshes. If refreshed facts also
+change the scenario report, the workflow flags the change for review. Run the
+guarded refresh and `npm run scenario:stress` locally, verify both diffs, and
+include the snapshot and updated report in the same reviewed pull request.
 
 ## Generated and ignored evidence
 

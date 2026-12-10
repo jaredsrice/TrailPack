@@ -123,6 +123,9 @@ test("a remote sign-out error reports the local sign-out honestly", async ({ pag
 });
 
 test("a signed-in hiker can save, revisit, and delete a private plan", async ({ page }) => {
+  let failFirstDelete = true;
+  let releaseFirstSave!: () => void;
+  const firstSave = new Promise<void>((resolve) => { releaseFirstSave = resolve; });
   let savedRecord: SavedResultRecord | null = null;
 
   await seedBrowserSession(page);
@@ -130,12 +133,17 @@ test("a signed-in hiker can save, revisit, and delete a private plan", async ({ 
     route.fulfill({ contentType: "application/json", json: accountUser, status: 200 }),
   );
   await page.route("**/api/trailpack/saved-results/*", (route) => {
+    if (failFirstDelete) {
+      failFirstDelete = false;
+      return route.fulfill({ status: 503 });
+    }
     savedRecord = null;
     return route.fulfill({ status: 204 });
   });
   await page.route("**/api/trailpack/saved-results", async (route) => {
     if (route.request().method() === "POST") {
       const draft = route.request().postDataJSON() as SavedResultDraft;
+      await firstSave;
       savedRecord = {
         ...draft,
         id: "22222222-2222-4222-8222-222222222222",
@@ -158,8 +166,19 @@ test("a signed-in hiker can save, revisit, and delete a private plan", async ({ 
 
   await openManualPlan(page);
   await expect(page.getByText(`Signed in as ${accountEmail}.`, { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Save this plan", exact: true }).click();
-  await expect(page.getByText("Saved privately.", { exact: true })).toBeVisible();
+  const saveButton = page.getByRole("button", { name: "Save this plan", exact: true });
+  const saveResponse = page.waitForResponse((response) =>
+    response.url().endsWith("/api/trailpack/saved-results") && response.request().method() === "POST");
+  await saveButton.click();
+  await page.getByLabel(/How long do you expect/).fill("2 hours");
+  releaseFirstSave();
+  await saveResponse;
+  await expect(page.getByText("Saved privately.", { exact: true })).toHaveCount(0);
+  await saveButton.click();
+  await expect(page.getByRole("status").filter({ hasText: "Saved privately." })).toBeVisible();
+
+  await page.getByLabel(/How long do you expect/).fill("3 hours");
+  await expect(page.getByText("Saved privately.", { exact: true })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Saved plans", exact: true }).click();
   await expect(
@@ -168,6 +187,8 @@ test("a signed-in hiker can save, revisit, and delete a private plan", async ({ 
   await page.getByText("Revisit packing list", { exact: true }).click();
   await expect(page.getByRole("heading", { name: "Essential", exact: true })).toBeVisible();
 
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await expect(page.getByRole("article").getByRole("alert")).toHaveText("This plan could not be deleted. Please try again.");
   await page.getByRole("button", { name: "Delete", exact: true }).click();
   await expect(page.getByText("You have not saved a plan yet.", { exact: true })).toBeVisible();
   await expect(

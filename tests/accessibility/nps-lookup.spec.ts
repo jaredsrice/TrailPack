@@ -24,6 +24,8 @@ for (const width of [390, 1280]) {
     expect(searches).toBe(0);
     await page.getByText("Search live NPS hikes", { exact: true }).click();
     await page.getByLabel("NPS lookup park").selectOption("brca");
+    await page.getByRole("searchbox").fill("Fairyland");
+    await expect(page.getByLabel("NPS lookup park")).toHaveValue("brca");
     await page.getByRole("button", { name: "Search NPS", exact: true }).click();
     await page.getByRole("button", { name: "Use Fairyland Loop" }).click();
     await expect(page.getByRole("heading", { name: "Fairyland Loop", exact: true })).toBeVisible();
@@ -100,11 +102,13 @@ for (const status of ["empty", "rate-limited", "timeout", "invalid-response", "u
   test(`NPS lookup ${status} preserves immediate manual fallback`, async ({ page }) => {
     await page.route("**/api/trailpack/nps-lookup", (route) => route.fulfill({ json: { status } }));
     await page.goto("/");
-    await page.getByRole("searchbox").fill("Fairyland Loop");
+    await page.getByRole("searchbox").fill("Lake");
     await page.getByText("Search live NPS hikes", { exact: true }).click();
     await page.getByRole("button", { name: "Search NPS", exact: true }).click();
     await expect(page.getByRole("status").filter({ hasText: "Manual entry is still available" })).toBeVisible();
-    await page.getByRole("button", { name: /Manual entry/ }).click();
+    await page.getByRole("button", { name: "Continue with manual entry" }).click();
+    await expect(page.locator("#manual-profile-heading")).toBeFocused();
+    await expect(page.getByRole("button", { name: "Continue with manual entry" })).toHaveCount(0);
     await expect(page.locator("#packing-list-heading")).toBeVisible();
   });
 }

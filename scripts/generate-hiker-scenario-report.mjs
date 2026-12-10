@@ -1,12 +1,9 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { createJiti } from "jiti";
+import { DEMO_CONTEXTS } from "../src/features/trailpack/data/demo-contexts.ts";
+import { SUPPORTED_TRAILS } from "../src/features/trailpack/data/supported-trails.ts";
+import { generatePackingRecommendation } from "../src/features/trailpack/lib/packing.ts";
 
-const jiti = createJiti(import.meta.url, { interopDefault: true });
-
-const { DEMO_CONTEXTS } = jiti("../src/features/trailpack/data/demo-contexts.ts");
-const { SUPPORTED_TRAILS } = jiti("../src/features/trailpack/data/supported-trails.ts");
-const { generatePackingRecommendation } = jiti("../src/features/trailpack/lib/packing.ts");
 // Keep historical evidence stable when the catalog's presentation order changes.
 const reportTrails = Object.entries(SUPPORTED_TRAILS).sort(([left], [right]) => left.localeCompare(right));
 

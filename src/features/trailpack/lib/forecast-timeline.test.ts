@@ -65,11 +65,11 @@ describe("forecast timeline markers", () => {
     ]);
   });
 
-  it("omits a start marker when the user time cannot be interpreted", () => {
+  it.each(["after lunch", "10:30:99"])("omits a start marker for invalid time %s", (startTime) => {
     expect(
       buildForecastTimelineMarkers({
         daylight: DAYLIGHT,
-        startTime: "after lunch",
+        startTime,
       }).some((marker) => marker.kind === "start"),
     ).toBe(false);
   });

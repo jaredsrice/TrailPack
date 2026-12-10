@@ -42,6 +42,12 @@ describe("saved result snapshots", () => {
     });
     expect(saved.sourceLabels).toContain("user-provided");
     expect(saved.sourceLabels).toContain("official");
+    const unedited = buildSavedResultDraft({
+      trail: JENNY_LAKE_LOOP,
+      userInput: {},
+      recommendation: generatePackingRecommendation(JENNY_LAKE_LOOP, scenario.weather, scenario.alerts, {}),
+    });
+    expect(unedited.sourceLabels).not.toContain("user-provided");
   });
 
   it("preserves a manual hike as user-provided rather than inventing provenance", () => {

@@ -23,64 +23,40 @@ const MANUAL_SUGGESTION: SearchSuggestion = {
   subtitle: "Manual entry fallback for unsupported trails",
 };
 
+// The catalog is fixed for the lifetime of a page. Build searchable text once.
+const searchIndex: { text: string; suggestion: SearchSuggestion }[] = SUPPORTED_PARKS.map((park) => ({
+  text: `${park.name} ${park.state}`.toLowerCase(),
+  suggestion: {
+    id: `park-${park.id}`, type: "park", parkId: park.id,
+    title: park.name, subtitle: `Supported park · ${park.state}`,
+  },
+}));
+
+for (const group of Object.values(TRAIL_GROUPS)) {
+  const trail = group.routes[0];
+  const isImport = trail.profileKind === "public-source-import";
+  const description = isImport ? "Verified NPS + USGS import" : "Supported trail";
+  const routeNames = group.routes.map((route) => `${route.name} ${route.accessRoute?.label ?? ""}`);
+  searchIndex.push({
+    text: [group.name, group.park, group.state, ...routeNames].join(" ").toLowerCase(),
+    suggestion: {
+      id: `trail-${group.id}`, type: isImport ? "public-trail" : "trail",
+      title: group.name, trailId: group.id, parkId: getSupportedParkForTrail(trail.id)?.id,
+      subtitle: group.routes.length > 1
+        ? `${group.routes.length} access options · ${group.park}`
+        : `${description} · ${group.park}`,
+      ...(group.routes.some((route) => route.distanceMiles.label === "inferred") ? { includesEstimates: true } : {}),
+    },
+  });
+}
+
 export function getSearchSuggestions(query: string): SearchSuggestion[] {
   const normalized = query.trim().toLowerCase();
-  if (!normalized) {
-    return [];
-  }
-
-  const suggestions: SearchSuggestion[] = [];
-
-  for (const park of SUPPORTED_PARKS) {
-    const searchablePark = `${park.name} ${park.state}`.toLowerCase();
-    if (searchablePark.includes(normalized)) {
-      suggestions.push({
-        id: `park-${park.id}`,
-        type: "park",
-        title: park.name,
-        subtitle: `Supported park · ${park.state}`,
-        parkId: park.id,
-      });
-    }
-  }
-
-  for (const group of Object.values(TRAIL_GROUPS)) {
-    const trail = group.routes[0];
-    const searchableTrail = `${group.name} ${group.park} ${group.state} ${group.routes.map((route) => `${route.name} ${route.accessRoute?.label ?? ""}`).join(" ")}`.toLowerCase();
-    if (searchableTrail.includes(normalized)) {
-      const isPublicImport = trail.profileKind === "public-source-import";
-      suggestions.push({
-        id: `trail-${group.id}`,
-        type: isPublicImport ? "public-trail" : "trail",
-        title: group.name,
-        subtitle: group.routes.length > 1
-          ? `${group.routes.length} access options · ${group.park}`
-          : isPublicImport
-          ? `Verified NPS + USGS import · ${trail.park}`
-          : `Supported trail · ${trail.park}`,
-        trailId: group.id,
-        ...(group.routes.some((route) => route.distanceMiles.label === "inferred") ? { includesEstimates: true } : {}),
-        parkId: getSupportedParkForTrail(trail.id)?.id,
-      });
-    }
-  }
-
-  if (
-    normalized.includes("manual") ||
-    normalized.includes("enter") ||
-    normalized.includes("custom")
-  ) {
+  if (!normalized) return [];
+  const suggestions = searchIndex.filter((entry) => entry.text.includes(normalized))
+    .map((entry) => ({ ...entry.suggestion }));
+  if (!suggestions.length || ["manual", "enter", "custom"].some((term) => normalized.includes(term))) {
     suggestions.push(MANUAL_SUGGESTION);
   }
-
-  if (suggestions.length === 0) {
-    suggestions.push(MANUAL_SUGGESTION);
-  }
-
-  const unique = new Map<string, SearchSuggestion>();
-  for (const suggestion of suggestions) {
-    unique.set(suggestion.id, suggestion);
-  }
-
-  return Array.from(unique.values()).slice(0, 6);
+  return suggestions.slice(0, 6);
 }

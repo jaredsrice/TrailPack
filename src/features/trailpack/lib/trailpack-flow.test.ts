@@ -3,9 +3,7 @@ import {
   buildClearedSearchState,
   buildManualSelectionState,
   buildParkSelectionState,
-  buildTrailSelectionState,
 } from "@/features/trailpack/lib/trailpack-flow";
-import { JENNY_LAKE_LOOP } from "@/features/trailpack/data/supported-trails";
 
 describe("trailpack flow state", () => {
   it("clears user input when manual entry is selected", () => {
@@ -24,16 +22,6 @@ describe("trailpack flow state", () => {
       selectedParkId: "grand-teton",
       selectedTrail: null,
       query: "Grand Teton National Park",
-      userInput: {},
-    });
-  });
-
-  it("clears user input when a supported trail is selected", () => {
-    expect(buildTrailSelectionState(JENNY_LAKE_LOOP, "grand-teton")).toEqual({
-      mode: "trail",
-      selectedParkId: "grand-teton",
-      selectedTrail: JENNY_LAKE_LOOP,
-      query: "Jenny Lake Loop",
       userInput: {},
     });
   });

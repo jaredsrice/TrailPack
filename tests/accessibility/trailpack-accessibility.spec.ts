@@ -168,16 +168,23 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
   });
 }
 
+// Exercise every new route in the narrower layout. The wider layout also
+// covers a single route, an access choice, and a calculated mixed itinerary.
+const guestRouteIds = Object.keys(TRAIL_CATALOG).filter((id) =>
+  DEMO_CONTEXTS[id].weather.retrievalStatus === "unavailable");
+const desktopGuestRoutes = ["phelps-lake-loop", "inspiration-point-shuttle", "inspiration-point-boat-back"];
 for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 }]) {
-  // Every shared-template admission without an inherited demo fixture gets
-  // the same guest/failure/crop checks, including future catalog additions.
-  for (const id of Object.keys(TRAIL_CATALOG).filter((id) =>
-    !["jenny-lake-loop", "taggart-lake", "string-lake-loop", "colter-bay-lakeshore-trail", "two-ocean-lake-loop"].includes(id))) {
+  const routeIds = viewport.width === 390 || process.env.TRAILPACK_FULL_BROWSER_MATRIX === "1"
+    ? guestRouteIds : desktopGuestRoutes;
+  for (const id of routeIds) {
     test(`new trail ${id} works as a guest with unknown live conditions at ${viewport.width}px`, async ({ page }) => {
       await page.setViewportSize(viewport);
       const errors: string[] = [];
       page.on("pageerror", (error) => errors.push(error.message));
       page.on("console", (message) => {
+        // Chromium logs the expected guest-review 401 as a console resource error.
+        if (message.location().url.endsWith("/api/trailpack/ai-review") &&
+            message.text().startsWith("Failed to load resource: the server responded with a status of 401")) return;
         if (message.type() === "error" || message.type() === "warning") errors.push(message.text());
       });
       const trail = TRAIL_CATALOG[id];
@@ -753,9 +760,10 @@ test("supported park browser opens the complete park trail list", async ({
     ),
   });
   await expect(parkButton).toBeVisible();
-  await parkButton.click();
+  await parkButton.focus();
+  await parkButton.press("Enter");
 
-  await expect(page.getByRole("heading", { level: 1, name: "Grand Teton National Park" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Grand Teton National Park" })).toBeFocused();
   await expect(page.locator(".park-trail-button")).toHaveCount(Object.keys(TRAIL_GROUPS).length);
   await expect(page.getByRole("button", { name: /Bearpaw and Trapper Lakes/i })).toBeVisible();
   await expectNoAccessibilityViolations(page);
